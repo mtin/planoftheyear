@@ -354,6 +354,24 @@
     window.scrollBy(0, tb.getBoundingClientRect().top - headerBottom());
   }
 
+  // Scroll so the week containing today sits right below the sticky header.
+  // Year blocks are ISO years, so late December or early January can belong to the neighbour year.
+  function scrollToToday() {
+    const today = new Date();
+    const monday = mondayOnOrBefore(today);
+    let y = today.getFullYear();
+    if (monday >= yearRange(y).end) y++;
+    else if (monday < yearRange(y).start) y--;
+    ensureYear(y);
+    ensureYear(y + 1); // enough page below, so a week in December can still reach the top
+    const tr = $("year").querySelector('tr[data-week="' + ymd(monday) + '"]');
+    if (!tr) return;
+    // On first load the header is not stuck yet, so use where it will sit once it is.
+    const head = $("yearHead");
+    const stuckBottom = parseFloat(getComputedStyle(head).top) + head.offsetHeight;
+    window.scrollBy(0, tr.getBoundingClientRect().top - stuckBottom);
+  }
+
   function renderYear(year) {
     const { start, end } = yearRange(year);
     const pub = settings.holidays ? Object.assign({}, Holidays.publicHolidays(year - 1), Holidays.publicHolidays(year), Holidays.publicHolidays(year + 1)) : {};
@@ -575,7 +593,9 @@
       requestAnimationFrame(() => { ticking = false; updateYearInView(); });
     }, { passive: true });
 
-    ensureYear(new Date().getFullYear());
+    // Always open at today's week, not where the browser was on the last visit.
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    scrollToToday();
     more.observe($("more"));
     if (state.token) afterSignIn();
   }
